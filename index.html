@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>AK City</title>
+<meta name="claude:search" content="AK City is a 3D open-city driving and action game. Players drive supercars, ride a bike, fly a helicopter or sail a boat while police chase them.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:10px;right:10px;font-size:15px;text-shadow:0 1px 3px #000;pointer-events:none;white-space:pre-line}
+.p{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:6px}
+#L{left:8px;grid-template-columns:repeat(3,54px)}#R{right:8px;grid-template-columns:repeat(3,54px)}
+button{height:54px;border:1px solid #fff8;border-radius:14px;background:#0008;color:#fff;font-size:21px}
+#wheel{position:fixed;left:50%;top:42%;width:0;height:0;display:none}
+#wheel button{position:absolute;width:96px;margin:-27px -48px;font-size:15px}
+#msg{position:fixed;top:30%;width:100%;text-align:center;font-size:26px;text-shadow:0 2px 6px #000;pointer-events:none}
+#L{grid-template-columns:repeat(2,70px)!important}#U{right:8px;top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;grid-template-columns:52px}
+#intro{position:fixed;inset:0;z-index:9;background:#05070d;display:flex;flex-direction:column;align-items:center;justify-content:center}#intro b{font-size:110px;color:#ffc933;animation:z 2s ease-out}#intro i{height:6px;background:#0cf;width:60%;animation:f 3.5s linear}@keyframes z{from{transform:scale(3);opacity:0;letter-spacing:60px}}@keyframes f{from{width:0}}
+#U{grid-template-columns:repeat(4,64px)!important;top:calc(92px + env(safe-area-inset-top,0px))!important}#U button{font-size:14px;height:40px}#R{grid-template-columns:repeat(3,60px)!important}#R button{font-size:15px}#br,#gas{height:96px!important}#br{grid-column:span 2;background:#a11c}#gas{background:#183c}#L button{height:90px;font-size:30px}
+</style></head><body><div id="intro"><b>AK</b><p>AK City</p><i></i></div><div id="hud"></div><div id="msg"></div><div id="wheel"></div>
+<div class="p" id="L"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+<div class="p" id="U"><button data-a="cam">व्यू</button><button data-a="wheel">हथियार</button><button data-a="horn">हॉर्न</button><button data-a="enter">गेट</button></div>
+<div class="p" id="R"><button data-k="rise">ऊपर</button><button data-k="sink">नीचे</button><button data-k="fire">गोली</button><button data-k="down" id="br">ब्रेक</button><button data-k="up" id="gas">रेस</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const T=THREE,$=i=>document.getElementById(i),R=Math.random,V=(x,y,z)=>new T.Vector3(x,y,z);
+const ren=new T.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.shadowMap.enabled=true;ren.toneMapping=T.ACESFilmicToneMapping;document.body.prepend(ren.domElement);
+const S=new T.Scene(),cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,1400);
+S.background=new T.Color();S.fog=new T.Fog(0,150,650);
+const hemi=new T.HemisphereLight(0xcfe4ff,0x445533,1),sun=new T.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,far:600});S.add(hemi,sun,sun.target);
+const mat=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.6,...o});
+function mesh(g,m,x,y,z,p=S){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}
+const box=(w,h,d,m,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+const cyl=(a,b,h,m,x,y,z,p)=>mesh(new T.CylinderGeometry(a,b,h,12),m,x,y,z,p);
+const ball=(r,m,x,y,z,p)=>mesh(new T.SphereGeometry(r,14,12),m,x,y,z,p);
+const flat=(w,d,c,x,y,z)=>{const o=box(w,.1,d,mat(c),x,y,z);o.castShadow=false;o.receiveShadow=true};
+function canvas(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+flat(900,780,0x4f8a47,240,-.1,150);flat(900,50,0xe6cf94,240,-.04,518);flat(900,500,0x1674a8,240,-.08,790);
+for(let k=0;k<9;k++){flat(20,500,0x2b2e34,k*60,0,240);flat(500,20,0x2b2e34,240,.01,k*60);for(let z=5;z<480;z+=14){flat(.4,5,0xffffff,k*60,.03,z);flat(5,.4,0xffffff,z,.04,k*60)}}
+const win=canvas(128,256,x=>{x.fillStyle='#aab3c2';x.fillRect(0,0,128,256);for(let i=8;i<120;i+=24)for(let j=8;j<250;j+=20){x.fillStyle=R()<.4?'#ffe3a1':'#223047';x.fillRect(i,j,16,12)}});
+const logo=new T.MeshBasicMaterial({map:canvas(256,128,x=>{x.fillStyle='#0b1a3a';x.fillRect(0,0,256,128);x.strokeStyle=x.fillStyle='#ffc933';x.lineWidth=8;x.strokeRect(8,8,240,112);x.font='bold 90px sans-serif';x.textAlign='center';x.fillText('AK',128,96)})});
+const blds=[],bmats=[0xffffff,0xd9b8a0,0x9fc0d8,0xc9c9d6].map(c=>mat(c,{map:win,emissiveMap:win,emissive:0xffffff,emissiveIntensity:0,metalness:.3}));
+for(let i=0;i<8;i++)for(let j=0;j<8;j++){const x=30+i*60,z=30+j*60;if(j==3&&(i==3||i==4))continue;const w=20+R()*10,d=20+R()*10,h=14+R()*55;box(w,h,d,bmats[(i+j)%4],x,h/2,z);box(w+1,1,d+1,mat(0x555c66),x,h,z);blds.push({x,z,w,d,h});for(let y=8;y<h-4;y+=9)box(w+.8,.4,d+.8,mat(0xe8e2d4),x,y,z);cyl(2,2,3,mat(0x8a5a44),x+4,h+2,z-3);cyl(.1,.1,7,mat(0x999999),x-5,h+4,z+4);
+if((i+j)%2)for(const s of[1,-1]){const l=mesh(new T.PlaneGeometry(10,5),logo,x,h-4,z+s*(d/2+.1));l.rotation.y=s>0?0:Math.PI}}
+// झंडे वाला मैदान
+flat(40,40,0x3fa34d,210,.02,210);cyl(.25,.35,26,mat(0xdddddd),210,13,210);
+const flag=mesh(new T.PlaneGeometry(12,8,12,1),new T.MeshBasicMaterial({side:2,map:canvas(300,200,x=>{['#ff9933','#fff','#138808'].forEach((c,i)=>{x.fillStyle=c;x.fillRect(0,i*67,300,67)});x.strokeStyle='#000080';x.lineWidth=3;x.beginPath();x.arc(150,100,28,0,7);for(let i=0;i<24;i++){x.moveTo(150,100);x.lineTo(150+28*Math.cos(i*Math.PI/12),100+28*Math.sin(i*Math.PI/12))}x.stroke()})}),216.2,22,210);
+const trunk=mat(0x6b4a2b),leaf=mat(0x2f7d32),bulb=mat(0xffffff,{emissive:0xffd27a});
+for(let k=0;k<9;k++)for(let z=30;z<480;z+=60){cyl(.3,.45,3,trunk,k*60+12,1.5,z-10);for(const[a,b,c]of[[0,4.2,0],[1,3.6,.5],[-.8,3.7,-.5]])ball(1.6,leaf,k*60+12+a,b,z-10+c);cyl(.12,.16,7,trunk,k*60-11,3.5,z+10);ball(.45,bulb,k*60-10.4,7,z+10).castShadow=false}
+const skin=mat(0xc98d65),dark=mat(0x17110d),white=mat(0xffffff);
+function human(c){const g=new T.Group(),sh=mat(c),pant=mat(0x26334d),limbs=[];
+const cap=(r,l,m,y,p)=>mesh(new T.CapsuleGeometry(r,l,4,8),m,0,y,0,p);
+for(const s of[-1,1]){const leg=new T.Group();leg.position.set(s*.17,.95,0);cap(.13,.62,pant,-.42,leg);box(.24,.14,.42,dark,0,-.88,.08,leg);
+const arm=new T.Group();arm.position.set(s*.43,1.65,0);cap(.09,.5,sh,-.28,arm);ball(.09,skin,0,-.68,0,arm);for(let f=0;f<4;f++)box(.028,.12,.035,skin,-.055+f*.037,-.79,0,arm);g.add(leg,arm);limbs.push(leg,arm);
+ball(.045,white,s*.09,2.08,.22,g);ball(.022,dark,s*.09,2.08,.26,g);ball(.05,skin,s*.26,2.04,0,g)}
+cap(.28,.45,sh,1.35,g);ball(.27,skin,0,2.03,0,g);ball(.045,skin,0,1.99,.27,g);box(.12,.025,.02,mat(0x8c3b3b),0,1.9,.25,g);
+mesh(new T.SphereGeometry(.29,14,8,0,7,0,1.25),dark,0,2.07,-.02,g);g.userData.l=limbs;g.userData.sh=sh;S.add(g);return g}
+const walk=(g,t)=>g.userData.l.forEach((l,i)=>l.rotation.x=Math.sin(t*7+((i+1>>1)%2)*Math.PI)*.5);
+function car(c,kind){const g=new T.Group(),p=new T.MeshPhysicalMaterial({color:c,metalness:.6,roughness:.25,clearcoat:1}),gl=mat(0x8fc7e8,{transparent:true,opacity:.45,metalness:.5,roughness:.1}),hl=mat(0xffffff,{emissive:0xffffff}),tl=mat(0xff0000,{emissive:0x990000});
+const wheel=(x,z,r=.45)=>{cyl(r,r,.32,dark,x,r,z,g).rotation.z=Math.PI/2;cyl(r*.55,r*.55,.34,mat(0xcccccc,{metalness:.9}),x,r,z,g).rotation.z=Math.PI/2};
+if(kind=='bike'){wheel(0,1);wheel(0,-1);box(.45,.4,1.6,p,0,.85,0,g);box(.4,.15,.9,dark,0,1.12,-.35,g);box(1,.08,.08,dark,0,1.4,.65,g);box(.3,.25,.15,hl,0,1.1,.9,g)}
+else if(kind=='boat'){box(2.6,.8,5,p,0,.4,0,g);mesh(new T.ConeGeometry(1.3,2,4),p,0,.4,3.5,g).rotation.x=Math.PI/2;box(2,.7,.1,gl,0,1.1,.8,g)}
+else if(kind=='heli'){ball(1.6,p,0,1.8,0,g).scale.set(1,1,1.5);ball(1.2,gl,0,1.9,1.4,g);box(.35,.35,4.5,p,0,2,-3.8,g);for(const s of[-1,1])box(.15,.15,4,dark,s*1.2,.15,0,g);const r=new T.Group();r.position.y=3.6;box(10,.08,.35,dark,0,0,0,r);box(.35,.08,10,dark,0,0,0,r);g.add(r);g.userData.rot=r}
+else if(kind=='tank'){box(3.6,1.2,6,p,0,1,0,g);box(2.2,.9,2.6,p,0,2,0,g);box(.35,.35,4,p,0,2.1,3,g);for(const s of[-1,1])box(.8,.9,6.4,dark,s*2,.55,0,g)}
+else{const side=(s,w,m)=>{const e=new T.ExtrudeGeometry(s,{depth:w,bevelSize:.1,bevelThickness:.16,bevelSegments:5,curveSegments:20});e.rotateY(-Math.PI/2);mesh(e,m,w/2,0,0,g)};
+const b=new T.Shape();b.moveTo(-2.35,.45);b.lineTo(-2.08,.45);b.absarc(-1.5,.45,.58,Math.PI,0,true);b.lineTo(.92,.45);b.absarc(1.5,.45,.58,Math.PI,0,true);b.lineTo(2.35,.45);b.quadraticCurveTo(2.65,.68,2.25,.82);b.quadraticCurveTo(1.5,1.12,.6,1.12);b.lineTo(-1.6,1.2);b.quadraticCurveTo(-2.5,1.2,-2.35,.45);side(b,1.85,p);
+const c=new T.Shape();c.moveTo(1,1.1);c.quadraticCurveTo(.3,1.7,-.35,1.7);c.quadraticCurveTo(-1,1.68,-1.8,1.18);side(c,1.3,gl);
+box(.35,.06,1,p,0,1.82,-.4,g);box(1.9,.14,.5,dark,0,.42,2.3,g);box(1.9,.05,.1,tl,0,.98,-2.45,g);box(2,.07,.45,dark,0,1.38,-2.15,g);
+for(const s of[-1,1]){box(.45,.5,.3,dark,s*.4,1.1,-.6,g);box(.5,.08,.12,hl,s*.65,.8,2.44,g);box(.28,.14,.2,p,s*1.12,1.22,.7,g);box(.1,.2,.4,dark,s*.7,1.32,-2.15,g);wheel(s*1.02,1.5);wheel(s*1.02,-1.5)}
+if(kind=='cop'){box(.5,.2,.3,tl,-.3,1.82,-.4,g);box(.5,.2,.3,mat(0x0044ff,{emissive:0x0044ff}),.3,1.82,-.4,g)}}
+S.add(g);return g}
+const rides=[['Lamborghini','car',0xffcc00,62],['Bugatti','car',0x1236a8,70],['Ferrari','car',0xd81616,65],['McLaren','car',0xff6a00,64],['Porsche','car',0xeeeeee,58],['Superbike','bike',0x11aa55,60],['Helicopter','heli',0xb51f2e,45],['Boat','boat',0xffffff,35]].map(([n,k,c,max],i)=>{const g=car(c,k);g.position.set(i<5?-6+(i%2)*12:i==5?5:i==6?28:240,0,i<5?12+i*9:i==5?58:i==6?-22:548);return{n,k,g,max}});
+const me=human(0xff7a00);me.position.set(0,0,0);
+const npcs=[];for(let i=0;i<40;i++){const g=human(new T.Color().setHSL(R(),.7,.5));g.position.set((i%8)*60+(i%2?13:-13),0,R()*480);npcs.push({g,v:(R()<.5?-1:1)*(1+R()),fly:0,d:V(0,0,0)})}
+const traffic=[];for(let i=0;i<18;i++){const g=car(new T.Color().setHSL(R(),.6,.45),'x'),ax=i%2,l=(i%9)*60,dir=i%4<2?1:-1;traffic.push({g,ax,l,dir,p:40+R()*420})}
+let cur=null,sp=0,hd=0,view=0,hp=200,heat=0,kills=0,w=0,cool=0,clock=0,st=0,score=0,mission;
+const cops=[],fx=[],K={},weapons=[['पिस्तौल',.4,34,0],['मशीन गन',.09,15,0],['रॉकेट',1,150,9],['बम',1.4,200,14]];
+const marker=cyl(3,3,30,new T.MeshBasicMaterial({color:0x33ffee,transparent:true,opacity:.25}),0,15,0);
+let mname,mi=0;const spots=[['तिरंगे तक जाओ',210,210],['AK Tower जाओ',270,230],['बीच पर जाओ',240,515],['Karthik के घर जाओ',-30,112],['पार्किंग पहुँचो',-30,165]];let tl=0;const newMission=()=>{const n=mi++%100,type=n%4,west=n%3==2,x=west?-((n*3)%6+1)*60:((n*7)%9)*60,z=west?[0,240,480][(n/3|0)%3]:((n*5)%9)*60;
+const s=spots[(n/4|0)%5];mname=`${n+1}/100 `+[s[0],'Villain खत्म करो','रेस: समय पर पहुँचो','पार्सल पहुँचाओ'][type];tl=type==2?90:0;marker.position.set(type?x:s[1],15,type?z:s[2]);
+if(type==1){const g=human(0x111111);g.scale.setScalar(1.25);g.position.set(x,0,z);cops.push({g,man:true,villain:true,hp:100,t:3})}};newMission();
+let mt;const msg=s=>{$('msg').textContent=s;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',2000)};
+let ac;function beep(f,d,type='square',v=.08){ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+const me_=()=>cur?cur.g.position:me.position;
+const hit=(x,z,y=0)=>y<120&&blds.some(b=>y<b.h&&Math.abs(x-b.x)<b.w/2+1&&Math.abs(z-b.z)<b.d/2+1);
+function knock(n,dx,dz){if(n.fly>0)return;n.fly=2.5;n.d.set(dx*14,9,dz*14);heat=Math.max(heat,1)}
+function boom(p,r,c=0xffaa22){const m=ball(1,new T.MeshBasicMaterial({color:c,transparent:true}),p.x,p.y+1,p.z);m.castShadow=false;fx.push({m,t:.4,r})}
+function fire(){const[,cd,dmg,area]=weapons[w];if(cool>0)return;cool=cd;beep(area?70:300,area?.5:.08,'sawtooth');
+const p=me_(),f=V(Math.sin(hd),0,Math.cos(hd));let best=null,bd=90;
+for(const e of[...cops,...npcs]){const d=e.g.position.distanceTo(p);if(d<bd&&!(e.fly>0)&&(e.hp||e.g.position.clone().sub(p).normalize().dot(f)>.6)){best=e;bd=d}}
+const to=best?best.g.position.clone():p.clone().addScaledVector(f,30);
+const l=new T.Line(new T.BufferGeometry().setFromPoints([p.clone().add(V(0,1.5,0)),to.clone().add(V(0,1,0))]),new T.LineBasicMaterial({color:0xffee66}));S.add(l);fx.push({m:l,t:.07});
+boom(to,area||1);
+for(const e of[...cops,...npcs])if(e===best||(area&&e.g.position.distanceTo(to)<area)){if(e.hp){e.hp-=dmg;heat=Math.max(heat,2)}else{const d=e.g.position.clone().sub(p).normalize();knock(e,d.x,d.z)}}}
+function enter(){if(cur){const p=cur.g.position;if(cur.k=='heli'&&p.y>2)return msg('पहले नीचे उतरो');if(cur.k=='boat'){me.position.set(p.x,0,530)}else me.position.set(p.x+3,0,p.z);cur=null;me.visible=true;sp=0}
+else{if(place())return;const v=rides.find(v=>v.g.position.distanceTo(me.position)<(v.k=='boat'?22:6));if(!v)return msg('किसी गाड़ी के पास जाओ');cur=v;hd=v.g.rotation.y;me.visible=false;msg(v.n)}}
+const acts={enter,cam:()=>{view=(view+1)%6;msg(['पीछे से','अंदर से','बोनट','दूर से','ऊपर से','सिनेमैटिक'][view])},horn:()=>beep(380,.5),wheel:()=>{const e=$('wheel');e.style.display=e.style.display=='block'?'none':'block'}};
+weapons.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;const a=i*Math.PI/2;b.style.left=Math.sin(a)*100+'px';b.style.top=-Math.cos(a)*80+'px';b.onclick=()=>{w=i;acts.wheel()};$('wheel').append(b)});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>acts[b.dataset.a]());
+document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=()=>K[b.dataset.k]=1;b.onpointerup=b.onpointercancel=b.onpointerleave=()=>K[b.dataset.k]=0});
+const keys={w:'up',s:'down',a:'left',d:'right',' ':'fire',q:'rise',z:'sink'},ka={e:'enter',c:'cam',h:'horn',f:'wheel'};
+onkeydown=e=>{if(keys[e.key])K[keys[e.key]]=1;else if(ka[e.key]&&!e.repeat)acts[ka[e.key]]()};onkeyup=e=>{K[keys[e.key]]=0};
+const skies=[0x8ec9ff,0xff9a62,0x070b22].map(c=>new T.Color(c)),clk=new T.Clock();
+ren.setAnimationLoop(()=>{const dt=Math.min(clk.getDelta(),.05);clock+=dt;cool-=dt;
+// दिन → शाम → रात
+const u=clock%600,c=u<270?0:u<300?(u-270)/30:u<330?1+(u-300)/30:u<570?2:2+(u-570)/30.01,i=c|0,m=c-i,night=(i==2?1-m:i==1?m:0);
+S.background.copy(skies[i]).lerp(skies[(i+1)%3],m);S.fog.color.copy(S.background);sun.intensity=2.2-night*2;hemi.intensity=1.2-night*.8;bulb.emissiveIntensity=night*3;bmats.forEach(b=>b.emissiveIntensity=night*.8);
+ren.domElement.style.filter=`saturate(${1.2-night*.1}) contrast(1.08) sepia(${i==1?.15:0}) blur(${Math.abs(sp)>55?.6:0}px)`;
+const turn=(K.left?1:0)-(K.right?1:0),go=(K.up?1:0)-(K.down?1:0),p=me_();
+if(cur){st+=(turn-st)*Math.min(1,dt*7);sp=go?sp+go*(go*sp<0?75:24)*dt:sp*(1-dt*.6);sp=Math.max(-14,Math.min(cur.max,sp));hd+=st*dt*1.6*(cur.k=='heli'?1:Math.min(1,Math.abs(sp)/10)*Math.sign(sp))}else{sp=go*9;hd+=turn*dt*2.6}
+const nx=p.x+Math.sin(hd)*sp*dt,nz=p.z+Math.cos(hd)*sp*dt,k=cur&&cur.k;
+if(k=='heli')p.y=Math.max(0,Math.min(100,p.y+((K.rise?1:0)-(K.sink?1:0))*18*dt));
+const bump=p.y<3&&[...rides.filter(v=>v!==cur),...cops].some(o=>{const q=o.g.position,n=Math.hypot(q.x-nx,q.z-nz);return n<(cur?3.6:1.8)&&n<Math.hypot(q.x-p.x,q.z-p.z)});
+if(!cur&&p.y>0){p.x=Math.max(260,Math.min(280,nx));p.z=Math.max(200,Math.min(220,nz))}else if(bump||hit(nx,nz,p.y)||(k=='boat'?nz<545:k!='heli'&&nz>540))sp*=-.2;else{p.x=Math.max(-400,Math.min(580,nx));p.z=Math.max(-100,Math.min(760,nz))}
+if(cur){cur.g.rotation.y=hd;if(cur.g.userData.rot)cur.g.userData.rot.rotation.y+=dt*25}else{me.rotation.y=hd;walk(me,sp?clock:0)}
+if(K.fire)fire();
+for(const n of npcs){const q=n.g.position;if(n.fly>0){n.fly-=dt;n.d.y-=25*dt;const x=q.x+n.d.x*dt,z=q.z+n.d.z*dt;if(!hit(x,z)){q.x=x;q.z=z}q.y=Math.max(.3,q.y+n.d.y*dt);if(q.y<=.3)n.d.multiplyScalar(.9);n.g.rotation.x=-1.5;if(n.fly<=0){q.y=0;n.g.rotation.x=0}continue}
+q.z+=n.v*dt;if(q.z<0||q.z>480)n.v*=-1;n.g.rotation.y=n.v>0?0:Math.PI;walk(n.g,clock);if(cur&&Math.abs(sp)>5&&q.distanceTo(p)<2.5)knock(n,Math.sin(hd)*Math.sign(sp),Math.cos(hd)*Math.sign(sp))}
+for(const t of traffic){const o=t.g.position,a=t.l+t.dir*(t.ax?5:-5),next=(t.p+t.dir*14*dt+480)%480,x=t.ax?a:next,z=t.ax?next:a;
+if(p.y<3&&Math.hypot(x-p.x,z-p.z)<(cur?4.5:3)){if(cur&&Math.abs(sp)>8){heat=Math.max(heat,1);sp*=-.4;beep(90,.2)}}else t.p=next;
+o.set(t.ax?a:t.p,0,t.ax?t.p:a);t.g.rotation.y=(t.ax?0:Math.PI/2)+(t.dir<0?Math.PI:0)}
+// पुलिस और आर्मी
+if(heat){const want=Math.min(6,1+heat+(kills/4|0));if(cops.length<want&&R()<dt*.7){const tank=kills>=6&&!cops.some(c=>c.tank),man=!tank&&kills>=3&&R()<.5,g=man?human(0x4b5a2a):car(tank?0x4b5a2a:0xf4f4f4,tank?'tank':'cop');const a=R()*7;g.position.set(p.x+Math.sin(a)*70,0,p.z+Math.cos(a)*70);cops.push({g,tank,man,hp:tank?600:60,t:3})}}
+for(let j=cops.length-1;j>=0;j--){const e=cops[j],q=e.g.position;if(e.hp<=0){if(e.villain){boom(q,3);S.remove(e.g);cops.splice(j,1);score+=200;msg('Villain खत्म!');newMission();continue}boom(q,7);S.remove(e.g);cops.splice(j,1);kills++;score+=50;heat=Math.min(5,2+(kills/3|0));continue}
+const d=p.clone().sub(q),len=Math.hypot(d.x,d.z),v=(e.tank?5:e.man?4:11)*dt;if(e.man)walk(e.g,clock);e.g.rotation.y=Math.atan2(d.x,d.z);
+if(len>14){const x=q.x+d.x/len*v,z=q.z+d.z/len*v;if(!hit(x,z))q.set(x,0,z);else if(!hit(x,q.z))q.x=x;else if(!hit(q.x,z))q.z=z}
+e.t-=dt;if(e.t<0&&len<45){e.t=e.tank?4:2.5+R();if(R()<.5){hp-=e.tank?18:3;boom(p,e.tank?5:1,0xff3300);beep(e.tank?60:200,.15,'sawtooth',.04)}}}
+if(hp<=0){msg('पकड़े गए!');cops.forEach(e=>S.remove(e.g));cops.length=0;heat=kills=0;hp=200;cur=null;me.visible=true;me.position.set(0,0,0);sp=0;mi--;newMission()}
+if(!heat)hp=Math.min(200,hp+dt*4);
+if(tl){tl-=dt;if(tl<=0){msg('समय खत्म!');mi--;newMission()}}
+if((mi-1)%4!=1&&Math.hypot(p.x-marker.position.x,p.z-marker.position.z)<6){score+=100;msg('मिशन पूरा! +100');newMission()}
+for(let j=fx.length-1;j>=0;j--){const e=fx[j];e.t-=dt;if(e.r){e.m.scale.setScalar(e.r*(1-e.t/.4)+.2);e.m.material.opacity=Math.max(0,e.t*2)}if(e.t<0){S.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();fx.splice(j,1)}}
+const f=flag.geometry.attributes.position;for(let j=0;j<f.count;j++)f.setZ(j,Math.sin(f.getX(j)+clock*5)*(f.getX(j)+6)*.07);f.needsUpdate=true;
+const o=me_(),F=V(Math.sin(hd),0,Math.cos(hd)),at=(b,h)=>o.clone().addScaledVector(F,b).add(V(0,h,0));
+if(view==1){cam.position.copy(at(cur?-.5:.35,cur?1.9:2.1));cam.lookAt(at(20,1.4))}else if(view==2){cam.position.copy(at(1.5,1.8));cam.lookAt(at(20,1))}
+else{const to=view==0?at(-11,5):view==3?at(-25,11):view==4?at(-1,60):o.clone().add(V(Math.sin(clock*.3)*13,3,Math.cos(clock*.3)*13));cam.position.lerp(to,1-Math.pow(.001,dt));cam.lookAt(at(0,1.5))}
+sun.position.copy(o).add(V(80,150,60));sun.target.position.copy(o);lamp.intensity=cur?night*400:0;lamp.position.copy(at(2,1.2));lamp.target.position.copy(at(20,0));
+const mp=marker.position;$('hud').textContent=`📍 ${o.x<-60?'AK बस्ती':o.z>490?'बीच रिज़ॉर्ट':'AK सिटी'} ${tl?'⏱️'+(tl|0):''}\n❤️ ${Math.max(0,hp|0)}   ${'⭐'.repeat(heat)}   💰 ${score}\n🔫 ${weapons[w][0]} ∞   ${cur?cur.n+' '+Math.abs(sp*3.6|0)+' km/h':'पैदल'}\n🎯 ${mname}: ${Math.hypot(o.x-mp.x,o.z-mp.z)|0} m`;
+ren.render(S,cam)});
+setTimeout(()=>$('intro').remove(),3500);
+const lamp=new T.SpotLight(0xfff2cc,0,70,.5,.5);S.add(lamp,lamp.target);
+function sign(t,x,y,z,ry=0){const m=mesh(new T.PlaneGeometry(10,2.5),new T.MeshBasicMaterial({side:2,map:canvas(512,128,c=>{c.fillStyle='#10204a';c.fillRect(0,0,512,128);c.fillStyle='#ffd34d';c.font='bold 60px sans-serif';c.textAlign='center';c.fillText(t,256,85)})}),x,y,z);m.rotation.y=ry}
+// दुकानें
+const shops=[['कपड़े',20,0xd94f70],['सैलून',42,0x3aa6a0],['शोरूम',64,0x7a5cc7]];
+for(const[n,z,c]of shops){box(10,7,14,mat(c),-22,3.5,z);box(.3,4,9,mat(0x9fd8ff,{metalness:.8,roughness:.1}),-16.9,2,z);sign(n,-16.7,5.6,z,Math.PI/2);blds.push({x:-22,z,w:10,d:14,h:7})}
+// Karthik का घर
+box(14,8,12,mat(0xf1d9a7),-36,4,110);mesh(new T.ConeGeometry(11,5,4),mat(0xa9432f),-36,10.5,110).rotation.y=Math.PI/4;box(.3,4.5,2.5,mat(0x5a3520),-28.9,2.25,110);sign('Karthik का घर',-28.7,6.5,110,Math.PI/2);blds.push({x:-36,z:110,w:14,d:12,h:8});
+[0xd6336c,0x2b8a3e,0xf08c00].forEach((c,i)=>{const h=human(c);h.position.set(-25,0,105+i*5);h.rotation.y=Math.PI/2;if(i==2)h.scale.setScalar(.65)});
+// पार्किंग
+flat(30,44,0x3a3d44,-28,.02,165);for(let i=0;i<5;i++){flat(12,.3,0xffffff,-34,.09,147+i*9);const g=car([0x222222,0xc0c0c0,0x0077b6,0x9d0208][i%4],'car');g.position.set(-34,0,151+i*9);g.rotation.y=Math.PI/2;rides.push({n:'Sedan',k:'car',g,max:45})}sign('P पार्किंग',-28,5,142);
+// AK Tower: काँच, मंज़िलें, लिफ़्ट
+const glass=mat(0x7fd0ff,{transparent:true,opacity:.22,metalness:.6,roughness:.05,side:2,depthWrite:false}),steel=mat(0xcfd6e0,{metalness:.7});
+for(const y of[.05,25,50,75,100])box(24,.3,24,steel,270,y,210);
+for(const a of[-12,12])for(const b of[-12,12])box(.7,102,.7,steel,270+a,51,210+b);
+for(const[x,z,w,d,y,h]of[[270,198,24,.1,0,102],[258,210,.1,24,0,102],[282,210,.1,24,0,102],[261,222,6,.1,0,102],[279,222,6,.1,0,102],[270,222,12,.1,5,97]]){box(w,h,d,glass,x,y+h/2,z).castShadow=false;if(!y)blds.push({x,z,w,d,h:110})}
+box(3,100,3,mat(0x555c66),270,50,201);sign('AK TOWER',270,104,222);
+function place(){const q=me.position;if(Math.abs(q.x-270)<11&&Math.abs(q.z-210)<11){q.y=(q.y+25)%125;msg(q.y?'लिफ़्ट: मंज़िल '+q.y/25:'ग्राउंड फ़्लोर');return true}
+const s=shops.find(s=>Math.hypot(q.x+14,q.z-s[1])<7);if(!s)return false;const col=new T.Color().setHSL(R(),.7,.45);
+if(s[0]=='कपड़े'){me.userData.sh.color.copy(col);msg('नए कपड़े')}else if(s[0]=='सैलून'){const h=me.children[me.children.length-1];h.material=mat(col);h.scale.set(1,.6+R(),1);msg('नया हेयरकट')}
+else if(score<100)msg('कार के लिए 💰100 चाहिए');else{score-=100;const g=car(col,'car');g.position.set(-10,0,s[1]);rides.push({n:'नई कार',k:'car',g,max:68});msg('कार खरीद ली')}return true}
+[['Mustang','car',0x14213d,60],['Charger','car',0x333333,62],['Cruiser Bike','bike',0x7b2cbf,48],['Sports Bike','bike',0xe5383b,66]].forEach(([n,k,c,max],i)=>{const g=car(c,k);g.position.set(i%2?6:-6,0,72+i*9);rides.push({n,k,g,max})});
+// बस्ती: घर और सड़कें
+flat(270,780,0x6a9a55,-345,-.1,150);for(const z of[0,240,480])flat(400,20,0x2b2e34,-200,.02,z);
+const hs=[];for(let i=0;i<16;i++)for(let j=0;j<20;j++){const x=-390+i*20,z=-60+j*30;if([0,240,480].every(r=>Math.abs(z-r)>16))hs.push([x,z,4+R()*4])}
+const walls=new T.InstancedMesh(new T.BoxGeometry(1,1,1),mat(0xffffff),hs.length),roofs=new T.InstancedMesh(new T.ConeGeometry(1,1,4),mat(0xffffff),hs.length),dm=new T.Object3D();
+hs.forEach(([x,z,h],i)=>{dm.rotation.y=0;dm.position.set(x,h/2,z);dm.scale.set(10,h,10);dm.updateMatrix();walls.setMatrixAt(i,dm.matrix);walls.setColorAt(i,new T.Color().setHSL(R(),.5,.7));dm.rotation.y=Math.PI/4;dm.position.y=h+1.5;dm.scale.set(8,3,8);dm.updateMatrix();roofs.setMatrixAt(i,dm.matrix);roofs.setColorAt(i,new T.Color().setHSL(R()*.1,.6,.35));blds.push({x,z,w:10,d:10,h})});S.add(walls,roofs);
+// होटल और रिज़ॉर्ट
+[['AK Resort',40],['Sea View Hotel',120],['Palm Resort',360],['Grand Hotel',440]].forEach(([n,x],i)=>{const h=20+i*6;box(30,h,12,bmats[i],x,h/2,505);for(let y=5;y<h;y+=5)box(32,.3,14,mat(0xffffff),x,y,505);sign(n,x,h+1.5,499,Math.PI);flat(20,8,0x35c4e8,x,.05,527);blds.push({x,z:505,w:30,d:12,h})});
+// चमकदार रिफ़्लेक्शन, नरम परछाई, बारिश
+const env=canvas(512,256,c=>{const g=c.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3a78d8');g.addColorStop(.5,'#e8f2ff');g.addColorStop(1,'#4a4a42');c.fillStyle=g;c.fillRect(0,0,512,256)});env.mapping=T.EquirectangularReflectionMapping;S.environment=new T.PMREMGenerator(ren).fromEquirectangular(env).texture;ren.shadowMap.type=T.PCFSoftShadowMap;ren.toneMappingExposure=.85;
+const drops=new Float32Array(3000);for(let i=0;i<3000;i++)drops[i]=(i%3==1?R()*40:R()*80-40);
+const rg=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(drops,3)),rain=new T.Points(rg,new T.PointsMaterial({color:0xbfd8ff,size:.25,transparent:true,opacity:.7}));rain.frustumCulled=false;S.add(rain);
+let rt=0,last=performance.now();setInterval(()=>{const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;rt+=dt;rain.visible=rt%150>100;S.fog.far=rain.visible?330:650;if(!rain.visible)return;const o=me_();rain.position.set(o.x,o.y,o.z);for(let i=1;i<3000;i+=3){drops[i]-=30*dt;if(drops[i]<0)drops[i]+=40}rg.attributes.position.needsUpdate=true},33);
+// घर: दरवाज़ा, खिड़कियाँ, सीढ़ी, चिमनी, बाउंड्री और गेट
+const glow=mat(0x9fd3ff,{emissive:0xffd27a,emissiveIntensity:.25,metalness:.6,roughness:.15});
+function parts(list,m){const im=new T.InstancedMesh(new T.BoxGeometry(1,1,1),m,hs.length*list.length);let n=0;for(const[x,z,h]of hs)for(const[a,y,b,w,t,d]of list){dm.rotation.y=0;dm.position.set(x+a,y<0?h-y:y,z+b);dm.scale.set(w,t,d);dm.updateMatrix();im.setMatrixAt(n++,dm.matrix)}im.receiveShadow=true;S.add(im)}
+parts([[0,1.5,5.1,2,3,.2],[0,.15,5.8,3,.3,1.4]],mat(0x6b3f22));
+parts([[-3,2.3,5.1,2,1.6,.15],[3,2.3,5.1,2,1.6,.15],[5.1,2.3,0,.15,1.6,3],[-5.1,2.3,0,.15,1.6,3]],glow);
+parts([[-3,1.4,5.25,2.4,.2,.4],[3,1.4,5.25,2.4,.2,.4],[0,3.3,5.6,3.4,.2,1.4],[-3,2.3,5.2,.12,1.6,.1],[3,2.3,5.2,.12,1.6,.1]],mat(0xffffff));
+parts([[2.5,-2.2,-2,1.2,2.6,1.2]],mat(0x9c4a32));
+parts([[-5.75,.6,9,6.5,1.2,.3],[5.75,.6,9,6.5,1.2,.3],[-9,.6,0,.3,1.2,18],[9,.6,0,.3,1.2,18],[0,.6,-9,18,1.2,.3]],mat(0xd8c9ae));
+parts([[-2.5,1.1,9,.5,2.2,.5],[2.5,1.1,9,.5,2.2,.5],[-1.9,.9,8.2,.15,1.5,1.8],[1.9,.9,8.2,.15,1.5,1.8]],mat(0x22262c,{metalness:.8,roughness:.35}));
+// Karthik के घर की खिड़कियाँ और गेट
+for(const z of[106,114])box(.2,2,2.4,glow,-28.9,3,z);for(const z of[103,117])box(.6,3,.6,mat(0x22262c),-21,1.5,z);
+// Mr. AK का घर और स्कूल
+for(const[n,z,c,kid]of[['Mr. AK HOUSE',-35,0xfff1cf,.65],['AK स्कूल',-75,0xe07a5f,.6]]){box(18,10,16,mat(c),-40,5,z);box(19,1,17,mat(0x7a2e2e),-40,10.4,z);box(.3,5,3.5,mat(0x4a2c17),-30.9,2.5,z);for(const a of[-5,5])box(.2,2.4,3,glow,-30.9,3.5,z+a);sign(n,-30.6,8,z,Math.PI/2);blds.push({x:-40,z,w:18,d:16,h:11});[0x1d3557,0xc1121f,0x2a9d8f,0xffb703].forEach((s,i)=>{const h=human(s);h.position.set(-26,0,z-5+i*3.3);h.rotation.y=Math.PI/2;if(i>1)h.scale.setScalar(kid)})}
+// घर से आते-जाते लोग
+const goers=hs.slice(-40).filter((_,i)=>i%2==0).map(([x,z],i)=>({x,z,i,g:human(new T.Color().setHSL(R(),.6,.5))}));
+// बिल्डिंग के गेट और अंदर का कमरा
+const city=blds.slice(0,62),dg=mat(0x123047,{metalness:.9,roughness:.1}),gold=mat(0xd4a62a,{metalness:.8,roughness:.3});
+for(const b of city){const z=b.z+b.d/2+.2;box(5,4.5,.3,dg,b.x,2.25,z);box(7,.5,2,gold,b.x,4.9,z+.6);for(const a of[-3,3])box(.5,4.8,.5,gold,b.x+a,2.4,z+.3)}
+flat(20,20,0x8d6e53,540,.02,-60);for(const[x,z,w,d]of[[540,-70,20,.4],[540,-50,20,.4],[530,-60,.4,20],[550,-60,.4,20]]){box(w,4,d,mat(0xe9e0cf),x,2,z);blds.push({x,z,w,d,h:5})}
+box(6,1.3,2,mat(0x5a3520),540,.65,-65);sign('AK OFFICER',540,3,-69.5);const boss=human(0x1b2a41);boss.position.set(540,0,-67);boss.scale.setScalar(1.3);
+let back=null;const lift=place;place=function(){const q=me.position;
+if(back){if(Math.hypot(q.x-540,q.z+63)<4){for(let j=cops.length-1;j>=0;j--)if(cops[j].villain){S.remove(cops[j].g);cops.splice(j,1)}newMission();msg('ऑफ़िसर: नया मिशन '+mname)}else{q.copy(back);back=null;msg('बाहर')}return true}
+const b=city.find(b=>Math.abs(q.x-b.x)<4&&Math.abs(q.z-b.z-b.d/2-2)<3);if(b){back=q.clone();q.set(540,0,-54);hd=Math.PI;msg('ऑफ़िसर के पास जाकर गेट दबाओ');return true}return lift()};
+// स्ट्रीट लाइट की रोशनी
+const beam=new T.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}),beams=new T.InstancedMesh(new T.ConeGeometry(4,7,16,1,true),beam,72);let n=0;for(let k=0;k<9;k++)for(let z=30;z<480;z+=60){dm.position.set(k*60-10.4,3.5,z+10);dm.scale.set(1,1,1);dm.rotation.y=0;dm.updateMatrix();beams.setMatrixAt(n++,dm.matrix)}S.add(beams);
+// मैप और बटन
+const mm=document.createElement('canvas');mm.width=mm.height=110;mm.style.cssText='position:fixed;right:8px;top:calc(140px + env(safe-area-inset-top,0px));background:#000a;border:2px solid #fff;border-radius:50%';document.body.append(mm);const mx=mm.getContext('2d');
+const up=document.querySelector('[data-k=rise]'),dn=document.querySelector('[data-k=sink]');
+setInterval(()=>{beam.opacity=bulb.emissiveIntensity*.04;for(const o of goers){const s=(clock+o.i*3)%20;o.g.visible=s<16;const f=s<6?s/6:s<10?1:Math.max(0,(16-s)/6);o.g.position.set(o.x,0,o.z+5.5+f*9);o.g.rotation.y=s<10?0:Math.PI;walk(o.g,s<6||s>10?clock:0)}
+up.style.visibility=dn.style.visibility=cur&&cur.k=='heli'?'visible':'hidden';$('br').textContent=cur?'ब्रेक':'पीछे';$('gas').textContent=cur?'रेस':'आगे';
+const p=me_();mx.clearRect(0,0,110,110);const dot=(x,z,c,r=3)=>{let a=-(x-p.x)*.25,b=-(z-p.z)*.25,l=Math.hypot(a,b);if(l>50){a*=50/l;b*=50/l}mx.fillStyle=c;mx.fillRect(55+a-r,55+b-r,r*2,r*2)};for(let k=0;k<9;k++){dot(k*60,p.z,'#667',1);dot(p.x,k*60,'#667',1)}cops.forEach(e=>dot(e.g.position.x,e.g.position.z,e.villain?'#f0f':'#f33'));dot(marker.position.x,marker.position.z,'#3fe',4);dot(p.x,p.z,'#ff0',4)},80);
+// जॉयस्टिक
+$('L').style.display='none';const joy=document.createElement('div'),knob=document.createElement('div');joy.style.cssText='position:fixed;left:16px;bottom:24px;width:130px;height:130px;border-radius:50%;border:3px solid #fff8;background:#0005';knob.style.cssText='position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:#fffc';joy.append(knob);document.body.append(joy);
+const stick=e=>{const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-65)/50,y=(e.clientY-r.top-65)/50;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;knob.style.transform=`translate(${x*40}px,${y*40}px)`;K.left=x<-.3;K.right=x>.3;K.down=y>(cur?.6:.3);if(!cur)K.up=y<-.3};
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);stick(e)};joy.onpointermove=e=>{if(e.buttons)stick(e)};joy.onpointerup=joy.onpointercancel=()=>{knob.style.transform='';K.left=K.right=K.down=0;if(!cur)K.up=0};
+const add=(n,k,g,max,x,z,ry=0)=>{g.position.set(x,0,z);g.rotation.y=ry;rides.push({n,k,g,max})};
+[0xffffff,0x111111,0xc1121f,0x0047ab].forEach((c,i)=>add('AK कार','car',car(c,'car'),65,-18,-49+i*9,Math.PI/2));
+// हवाई जहाज़
+const pl=new T.Group(),pw=mat(0xf5f5f5,{metalness:.5}),pr=mat(0xc1121f);cyl(1.3,1.3,11,pw,0,2.2,0,pl).rotation.x=Math.PI/2;ball(1.3,pw,0,2.2,5.5,pl);box(16,.25,2.4,pr,0,2,0,pl);box(6,.2,1.3,pr,0,2.4,-5,pl);box(.25,2.6,1.6,pr,0,3.8,-5,pl);for(const a of[-1,1])cyl(.2,.2,1.4,dark,a,.7,1,pl);for(let z=-3;z<4;z+=1.2)for(const a of[-1.28,1.28])box(.1,.5,.6,dg,a,2.5,z,pl);S.add(pl);add('हवाई जहाज़','heli',pl,90,530,100);flat(24,300,0x444850,530,.03,200);
+for(const v of rides)if(v.k=='car'||v.k=='heli')for(const a of[-.42,.42])for(const b of[.35,-.75])box(.4,.55,.25,mat(0x8b5a2b),a,v.k=='car'?1.12:1.7,b,v.g);
+// गेट खोलकर बैठना
+const go0=acts.enter;let busy=0;acts.enter=()=>{if(busy)return;const v=!cur&&!back&&rides.find(v=>v.g.position.distanceTo(me.position)<(v.k=='boat'?22:6));if(!v)return go0();busy=1;const hinge=new T.Group();hinge.position.set(1.2,0,.6);box(.1,.8,1.4,pr,0,1.1,-.7,hinge);v.g.add(hinge);let t=0;const a=setInterval(()=>{t+=.05;hinge.rotation.y=-Math.sin(Math.min(1,t)*Math.PI)*1.3;if(t>=1){clearInterval(a);v.g.remove(hinge);busy=0;go0()}},35)};
+// रंग
+const U=$('U');U.style.cssText='grid-template-columns:repeat(5,56px)!important';const cb=document.createElement('button');cb.textContent='रंग';U.append(cb);cb.onclick=()=>{if(!cur)return msg('पहले गाड़ी में बैठो');const c=new T.Color().setHSL(R(),.8,.4);cur.g.traverse(o=>{if(o.material&&o.material.clearcoat)o.material.color.copy(c)})};
+// सैलून कुर्सी और हथियार दुकान
+box(1.2,.6,1.2,pr,-13,.5,42);box(.25,1.4,1.2,pr,-13.6,1.3,42);cyl(1.6,1.6,.1,mat(0x2277ff,{emissive:0x2277ff}),-13,.1,42);box(10,7,14,mat(0x3f4a2f),-22,3.5,88);sign('हथियार',-16.7,5.6,88,Math.PI/2);blds.push({x:-22,z:88,w:10,d:14,h:7});
+const menu=document.createElement('div');menu.style.cssText='position:fixed;left:20%;right:20%;top:30%;display:none;gap:8px;flex-direction:column';document.body.append(menu);
+[['छोटे बाल',.6,0x17110d],['स्पाइक',1.7,0x17110d],['भूरे बाल',1,0x8b5a2b],['सुनहरे बाल',1.2,0xe0b84c]].forEach(([n,s,c])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const h=me.children[me.children.length-1];h.scale.set(1,s,1);h.material=mat(c);me.position.y=0;menu.style.display='none';msg('नया हेयरकट')};menu.append(b)});
+const shopBefore=place;place=function(){const q=me.position;if(!back&&Math.hypot(q.x+13,q.z-42)<4){q.set(-13,-.15,42);me.rotation.y=Math.PI/2;menu.style.display='flex';return true}if(!back&&Math.hypot(q.x+14,q.z-88)<7){hp=200;acts.wheel();msg('कवच भर गया, हथियार चुनो');return true}return shopBefore()};
+// पुलिस उतरकर मारे
+setInterval(()=>{for(const e of cops.slice())if(!e.man&&!e.tank&&!e.out&&(!cur||Math.abs(sp)<3)&&e.g.position.distanceTo(me_())<16){e.out=1;const g=human(0x1f3a93);g.position.copy(e.g.position);g.position.x+=2;cops.push({g,man:true,hp:60,t:2})}},500);
+// बड़ा मैप
+const big=document.createElement('canvas');big.width=360;big.height=320;big.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:92%;max-width:520px;background:#102018;border:2px solid #fff;display:none;z-index:5';document.body.append(big);const bx=big.getContext('2d');
+mm.onclick=()=>{big.style.display='block'};big.onclick=()=>{big.style.display='none'};
+setInterval(()=>{const X=x=>(x+400)*.365,Z=z=>(760-z)*.365;bx.clearRect(0,0,360,320);bx.fillStyle='#1674a8';bx.fillRect(0,0,360,Z(540));bx.fillStyle='#778';for(let k=0;k<9;k++){bx.fillRect(360-X(k*60)-2,Z(480),4,Z(0)-Z(480));bx.fillRect(360-X(480),Z(k*60)-2,X(480)-X(0),4)}bx.font='11px sans-serif';for(const[n,x,z]of[['बस्ती',-240,240],['AK House',-40,-35],['Tower',270,210],['बीच',240,520],['एयरपोर्ट',530,200],['मिशन',marker.position.x,marker.position.z],['आप',me_().x,me_().z]]){bx.fillStyle=n=='आप'?'#ff0':n=='मिशन'?'#3fe':'#fff';bx.fillRect(360-X(x)-3,Z(z)-3,6,6);bx.fillText(n,360-X(x)+5,Z(z))}},300);
+// गेट बटन नीचे, ज़रूरत पर
+$('br').style.display='none';const gb=document.querySelector('[data-a=enter]');document.body.append(gb);gb.textContent='गेट खोलो';gb.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:170px;width:120px;background:#0a7d';
+setInterval(()=>{const q=me.position,near=cur||back||rides.some(v=>v.g.position.distanceTo(q)<(v.k=='boat'?22:6))||city.some(b=>Math.abs(q.x-b.x)<4&&Math.abs(q.z-b.z-b.d/2-2)<3)||shops.some(s=>Math.hypot(q.x+14,q.z-s[1])<7)||Math.hypot(q.x+14,q.z-88)<7||(Math.abs(q.x-270)<11&&Math.abs(q.z-210)<11);gb.style.display=near?'block':'none'},200);
+onresize=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
+msg('गेट दबाकर गाड़ी में बैठो');
+</script></body></html>
